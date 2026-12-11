@@ -93,7 +93,7 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:'DM San
 .ex-sets{display:flex;gap:6px;margin-top:10px}
 .ex-set-dot{width:10px;height:10px;border-radius:50%;background:var(--border);transition:background .3s}
 .ex-set-dot.done{background:var(--success)}
-#timer-modal{display:none;position:fixed;inset:0;background:rgba(10,10,15,.97);z-index:100;flex-direction:column;align-items:center;justify-content:center;padding:40px;text-align:center}
+#timer-modal{display:none;overflow-y:auto;position:fixed;inset:0;background:rgba(10,10,15,.97);z-index:100;flex-direction:column;align-items:center;justify-content:center;padding:40px;text-align:center}
 #timer-modal.show{display:flex}
 #timer-exercise-name{font-family:'Bebas Neue',sans-serif;font-size:42px;margin-bottom:4px}
 #timer-detail{font-size:14px;color:var(--text2);margin-bottom:40px}
@@ -160,6 +160,20 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:'DM San
 /* Continue/Skip rest button */
 #skip-rest-btn{display:none;padding:12px 28px;background:var(--surface2);color:var(--accent);border:1px solid var(--accent);border-radius:50px;font-family:'DM Sans',sans-serif;font-size:14px;font-weight:600;cursor:pointer;margin-bottom:16px;transition:all .2s}
 #skip-rest-btn:active{transform:scale(.97)}
+/* Rest adjust + form cards */
+#rest-adjust{display:none;gap:10px;justify-content:center;margin-bottom:14px}
+#rest-adjust button{padding:8px 16px;background:var(--surface2);color:var(--text2);border:1px solid var(--border);border-radius:50px;font-family:'DM Sans',sans-serif;font-size:13px;font-weight:600;cursor:pointer}
+#rest-adjust button:active{border-color:var(--accent);color:var(--accent)}
+.form-card{display:flex;gap:10px;margin:10px 0 0;font-size:12px;line-height:1.5;text-align:left}
+.form-do,.form-dont{flex:1;background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:8px 10px;color:var(--text2)}
+.form-do b{color:var(--success);font-size:10px;letter-spacing:.1em;display:block;margin-bottom:2px}
+.form-dont b{color:var(--danger,#ff6b6b);font-size:10px;letter-spacing:.1em;display:block;margin-bottom:2px}
+#timer-form{width:100%;max-width:500px;margin:0 auto 14px}
+.form-details summary{font-size:11px;color:var(--text3);cursor:pointer;margin-top:8px;font-weight:600;letter-spacing:.06em}
+#len-toggle{display:flex;gap:8px;margin-top:12px}
+#len-toggle button{flex:1;padding:10px;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text2);font-family:'DM Sans',sans-serif;font-size:13px;font-weight:600;cursor:pointer}
+#len-toggle button.active{border-color:var(--accent);color:var(--accent)}
+.ex-block{font-size:10px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--accent2);margin:14px 2px 6px}
 /* Make it harder */
 .harder-btn{background:transparent;border:1px solid var(--border);border-radius:50px;color:var(--text3);font-size:11px;font-weight:600;padding:4px 12px;cursor:pointer;margin-top:8px;transition:all .2s;font-family:'DM Sans',sans-serif}
 .harder-btn:active{border-color:var(--accent);color:var(--accent)}
@@ -285,6 +299,7 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:'DM San
         <div id="wd-focus"></div>
         <div id="wd-duration" style="font-family:'DM Mono',monospace;font-size:13px;color:var(--accent2);margin-top:6px"></div>
         <div id="wd-tags"></div>
+        <div id="len-toggle"></div>
       </div>
       <div style="display:flex;gap:10px;margin-bottom:14px">
         <button id="start-workout-btn" style="flex:1;margin-bottom:0" onclick="startWorkoutSession()">▶ START SESSION</button>
@@ -390,6 +405,8 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:'DM San
   <div id="timer-set-info"></div>
   <div id="timer-images"></div>
   <button id="skip-rest-btn" onclick="skipRest()">Continue →</button>
+  <div id="rest-adjust"><button onclick="adjustRest(-10)">− 10s</button><button onclick="adjustRest(10)">+ 10s</button><button onclick="adjustRest(30)">+ 30s</button></div>
+  <div id="timer-form"></div>
   <div id="timer-quote"></div>
   <div id="timer-controls">
     <button class="timer-btn secondary" id="pause-btn" onclick="pauseTimer()">⏸ Pause</button>
@@ -481,6 +498,7 @@ function loadState() {
     const saved = JSON.parse(localStorage.getItem('disciplineOS') || '{}');
     if (!saved.days) saved.days = {};
     if (saved.tomorrowIsOffice === undefined) saved.tomorrowIsOffice = false;
+    if (saved.sessionsCompleted === undefined) saved.sessionsCompleted = 0;
     const today = getDateKey();
     if (!saved.days[today]) {
       saved.days[today] = {
@@ -548,7 +566,7 @@ const QUOTES = [
 ];
 
 const REST_TIMES = { strength:45, compound:45, bodyweight:30, core:20, stretch:15 };
-const BILATERAL = ['One-Arm Dumbbell Row','Bird Dog','Hip Flexor Stretch','Reverse Lunges','Dead Hang','Glute Bridge Hold','Hip Thrusts','Cat-Cow'];
+const BILATERAL = ['Step-Ups','Side Plank','Band External Rotations','Hip Circles',"World's Greatest Stretch",'Hamstring Band Stretch','Pigeon Pose','Neck Stretch','Suitcase Carry','Tennis Ball Foot Roll','Doorway Chest Stretch','One-Arm Dumbbell Row','Bird Dog','Hip Flexor Stretch','Reverse Lunges','Dead Hang','Glute Bridge Hold','Hip Thrusts','Cat-Cow'];
 const BASE_URL = 'https://udaai.github.io/discipline-os/images/';
 const IMAGE_MAP = {
   'Dead Bug':           {move:['dead-bug-move.jpg'],     muscles:['dead-bug-muscles.jpg']},
@@ -587,8 +605,10 @@ const IMAGE_MAP = {
 };
 
 function getRestTime(ex) {
+  if (ex.rest != null) return ex.rest;
   return REST_TIMES[ex.category] || 30;
 }
+function workWindow(ex) { return ex.window || 45; }
 
 function isBilateral(ex) {
   return BILATERAL.includes(ex.name);
@@ -639,8 +659,8 @@ const WORKOUT_PLANS = {
     { day:'LEGS + GLUTES', focus:'Quads · Glutes · Hamstrings · APT correction', tags:['Legs','Glutes','APT Fix','Kettlebell'],
       exercises:[
         {name:'Glute Bridge',type:'reps',reps:20,sets:3,target:'Pause at top — warmup',muscle:'Glutes',category:'bodyweight'},
-        {name:'Goblet Squat',type:'reps',reps:15,sets:4,target:'16kg kettlebell',muscle:'Quads',category:'compound'},
-        {name:'KB Swing',type:'reps',reps:15,sets:4,target:'16kg kettlebell — APT fixer',muscle:'Glutes',category:'compound'},
+        {name:'Goblet Squat',type:'reps',reps:15,sets:4,target:'12kg kettlebell',muscle:'Quads',category:'compound'},
+        {name:'KB Swing',type:'reps',reps:15,sets:4,target:'12kg kettlebell — APT fixer',muscle:'Glutes',category:'compound'},
         {name:'Reverse Lunges',type:'reps',reps:12,sets:3,target:'Each leg',muscle:'Quads',category:'bodyweight'},
         {name:'Hip Thrusts',type:'reps',reps:12,sets:4,target:'Use couch/bed edge',muscle:'Glutes',category:'bodyweight'},
         {name:'Wall Sit',type:'time',duration:60,sets:3,target:'Quad endurance',muscle:'Quads',category:'core'},
@@ -649,7 +669,7 @@ const WORKOUT_PLANS = {
       ]},
     { day:'FULL BODY + STRENGTH', focus:'Compound movements · Power · Athleticism', tags:['Full Body','Power','Compound'],
       exercises:[
-        {name:'KB Swing',type:'reps',reps:20,sets:4,target:'16kg — explosiveness',muscle:'Full Body',category:'compound'},
+        {name:'KB Swing',type:'reps',reps:20,sets:4,target:'12kg — explosiveness',muscle:'Full Body',category:'compound'},
         {name:'Push-Up Ladder',type:'reps',reps:20,sets:3,target:'Max reps',muscle:'Chest',category:'bodyweight'},
         {name:'Dumbbell Thruster',type:'reps',reps:12,sets:4,target:'5kg each — squat to press',muscle:'Full Body',category:'compound'},
         {name:'Pull-Up / Negative',type:'reps',reps:5,sets:4,target:'Pull-up bar',muscle:'Back',category:'strength'},
@@ -972,7 +992,7 @@ function startWorkoutSession() {
     completedExercises = [];
     // Always rebuild currentPlan from today's exercises so button works on first tap
     const td = getTodayData();
-    const plan = td.isOffice ? WORKOUT_PLANS.office_morning : WORKOUT_PLANS.home[td.workoutDay%7];
+    const plan = getPlanForToday(td);
     const exercises = getTodayExercises();
     currentPlan = {...plan, exercises};
     if (!currentPlan.exercises || currentPlan.exercises.length === 0) {
@@ -996,7 +1016,8 @@ function startExercise(idx) {
     const reps = ov.reps || ex.reps;
     const duration = ov.duration || ex.duration;
     const restTime = getRestTime(ex);
-    timerState = {phase:'prep',remaining:10,set:1,totalSets:ex.sets,exercise:ex,exIdx:idx,paused:false,reps,duration,restTime,bilateral:isBilateral(ex)};
+    const prepSecs = ex.prep || 10;
+    timerState = {phase:'prep',prepSecs,remaining:prepSecs,set:1,totalSets:ex.sets,exercise:ex,exIdx:idx,paused:false,reps,duration,restTime,bilateral:isBilateral(ex)};
     $('timer-exercise-name').textContent = ex.name;
     $('timer-detail').textContent = (ex.type==='reps'?ex.sets+' sets × '+reps+' reps':ex.sets+' sets × '+duration+'s') + ' · '+ex.target;
     $('timer-quote').textContent = '';
@@ -1008,9 +1029,11 @@ function startExercise(idx) {
       if (allImgs.length) timgHtml = allImgs.map(({f,l})=>buildTimerImgTag(f,l)).join('');
     }
     $('timer-images').innerHTML = timgHtml;
+    $('timer-form').innerHTML = formCardHtml(ex.name);
     $('skip-rest-btn').style.display = 'none';
     $('timer-modal').classList.add('show');
-    speak('Next up: '+ex.name+'. '+(ex.type==='reps'?reps+' reps.':duration+' seconds.')+' Get ready.');
+    const fc = getFormCue(ex.name);
+    speak('Next up: '+ex.name+'. '+(fc?fc[0]+' ':'')+(ex.type==='reps'?reps+' reps.':duration+' seconds.')+' Get ready.');
     clearInterval(timerInterval);
     timerInterval = setInterval(timerTick, 1000);
     updateTimerDisplay();
@@ -1035,7 +1058,7 @@ function timerTick() {
         if (r===5) speak('5... 4... 3...');
         if (r===0) speak('Rest.');
       } else {
-        const total=45, elapsed=total-r;
+        const total=workWindow(ex), elapsed=total-r;
         const repDur=Math.floor(total/reps);
         const curRep=Math.floor(elapsed/repDur)+1;
         if (elapsed===(curRep-1)*repDur && curRep<=reps) speak(String(curRep));
@@ -1056,6 +1079,15 @@ function timerTick() {
   } catch(e) { console.error('timerTick',e); }
 }
 
+function adjustRest(delta) {
+  try {
+    if (timerState.phase!=='rest' && timerState.phase!=='transition') return;
+    timerState.remaining = Math.max(1, timerState.remaining + delta);
+    if (timerState.remaining > (timerState.restTime||0)) timerState.restTime = timerState.remaining;
+    updateTimerDisplay();
+  } catch(e) {}
+}
+
 function skipRest() {
   try {
     if (timerState.phase!=='rest' && timerState.phase!=='transition') return;
@@ -1074,7 +1106,7 @@ function advanceTimer() {
     $('skip-rest-btn').style.display='none';
     if (timerState.phase==='prep') {
       timerState.phase='work';
-      timerState.remaining=ex.type==='reps'?45:dur;
+      timerState.remaining=ex.type==='reps'?workWindow(ex):dur;
       speak('Set '+timerState.set+'. '+(ex.type==='reps'?reps+' reps. ':'')+' Go!');
     } else if (timerState.phase==='work') {
       const dot=$('dot-'+timerState.exIdx+'-'+(timerState.set-1));
@@ -1110,11 +1142,12 @@ function advanceTimer() {
         const q=QUOTES[Math.floor(Math.random()*QUOTES.length)];
         $('timer-quote').textContent=q;
         $('skip-rest-btn').style.display='block';
-        speak('Rest. '+q);
+        const fcm = getFormCue(ex.name);
+        speak('Rest. '+((fcm && timerState.set===2) ? 'Form check. '+fcm[1][0]+'. Don\'t '+fcm[2][0]+'.' : q));
       }
     } else if (timerState.phase==='rest') {
       timerState.phase='work';
-      timerState.remaining=ex.type==='reps'?45:dur;
+      timerState.remaining=ex.type==='reps'?workWindow(ex):dur;
       $('timer-quote').textContent='';
       $('skip-rest-btn').style.display='none';
       speak('Set '+timerState.set+'. Go!');
@@ -1135,16 +1168,17 @@ function updateTimerDisplay() {
     const dur=timerState.duration, restTime=timerState.restTime||30;
     const num=$('timer-num'), ph=$('timer-phase'), circ=$('timer-circle'), si=$('timer-set-info');
     const circumference=553;
+    const ra=$('rest-adjust'); if(ra) ra.style.display=(phase==='rest'||phase==='transition')?'flex':'none';
     if (phase==='prep') {
       num.textContent=timerState.remaining; num.style.color='var(--warning)';
       circ.style.stroke='var(--warning)'; ph.textContent='GET READY'; si.textContent='';
-      circ.style.strokeDashoffset=circumference*(1-timerState.remaining/10);
+      circ.style.strokeDashoffset=circumference*(1-timerState.remaining/(timerState.prepSecs||10));
     } else if (phase==='work') {
       num.textContent=timerState.remaining; num.style.color='var(--accent)';
       circ.style.stroke='var(--accent)';
       ph.textContent=ex.type==='reps'?'SET '+timerState.set+' — '+timerState.reps+' REPS':'WORKING';
       si.textContent='Set '+timerState.set+' of '+timerState.totalSets;
-      const total=ex.type==='reps'?45:dur;
+      const total=ex.type==='reps'?workWindow(ex):dur;
       circ.style.strokeDashoffset=circumference*(timerState.remaining/total);
     } else if (phase==='rest') {
       num.textContent=timerState.remaining; num.style.color='var(--accent2)';
@@ -1181,6 +1215,7 @@ function stopTimer() {
     const td=getTodayData();
     td.completedTasks['workout']=true;
     td.completedTasks['morning_workout']=true;
+    markFullBodyDone();
     saveState(); updateScore(); renderChecklist();
   }
   completedExercises=[];
@@ -1197,6 +1232,7 @@ function endWorkout() {
   const td=getTodayData();
   td.completedTasks['workout']=true;
   td.completedTasks['morning_workout']=true;
+  markFullBodyDone();
   saveState();
   speak('Workout complete. Excellent session. Go eat your protein.');
   updateScore(); renderChecklist(); renderWorkout();
@@ -1307,8 +1343,8 @@ const EXERCISE_LIBRARY = [
   {name:'Band Pull-Aparts',type:'reps',reps:20,sets:3,target:'Maroon band — posture fix',muscle:'Rear Delts',category:'bodyweight',group:'Pull'},
   {name:'Towel Grip Curls',type:'reps',reps:10,sets:3,target:'Wrap towel on dumbbell',muscle:'Grip',category:'strength',group:'Pull'},
   {name:'Wrist Curls',type:'reps',reps:15,sets:3,target:'5kg — forearm strength',muscle:'Forearms',category:'strength',group:'Pull'},
-  {name:'Goblet Squat',type:'reps',reps:15,sets:4,target:'16kg kettlebell',muscle:'Quads',category:'compound',group:'Legs & Glutes'},
-  {name:'KB Swing',type:'reps',reps:15,sets:4,target:'16kg kettlebell — APT fixer',muscle:'Glutes',category:'compound',group:'Legs & Glutes'},
+  {name:'Goblet Squat',type:'reps',reps:15,sets:4,target:'12kg kettlebell',muscle:'Quads',category:'compound',group:'Legs & Glutes'},
+  {name:'KB Swing',type:'reps',reps:15,sets:4,target:'12kg kettlebell — APT fixer',muscle:'Glutes',category:'compound',group:'Legs & Glutes'},
   {name:'Reverse Lunges',type:'reps',reps:12,sets:3,target:'Each leg',muscle:'Quads',category:'bodyweight',group:'Legs & Glutes'},
   {name:'Hip Thrusts',type:'reps',reps:12,sets:4,target:'Use couch/bed edge',muscle:'Glutes',category:'bodyweight',group:'Legs & Glutes'},
   {name:'Glute Bridge',type:'reps',reps:15,sets:3,target:'Pause 2s at top — APT fix',muscle:'Glutes',category:'bodyweight',group:'Legs & Glutes'},
@@ -1327,11 +1363,200 @@ const EXERCISE_LIBRARY = [
 ];
 const POOL_GROUPS = ['Push','Pull','Legs & Glutes','Core & Posture','Stretch & Mobility'];
 
+// ===================== FULL BODY SESSION (replaces the 7-day split for home days) =====================
+// Progress is by sessions completed (state.sessionsCompleted), never by calendar date.
+const FB_LEVELS = [
+  { name:'Level 1', rounds:2, work:30, reps:8,  push:6,  neg:3 },   // sessions 1-10
+  { name:'Level 2', rounds:3, work:40, reps:10, push:8,  neg:4 },   // sessions 11-25
+  { name:'Level 3', rounds:4, work:45, reps:12, push:10, neg:5 }    // sessions 26+
+];
+function getFbLevelIndex(done) {
+  const s = (done || 0) + 1; // the session about to be done
+  return s >= 26 ? 2 : s >= 11 ? 1 : 0;
+}
+function getSessionNumber() { return (state.sessionsCompleted || 0) + 1; }
+function _fbR(name, reps, sets, target, muscle, category, extra) {
+  return Object.assign({name, type:'reps', reps, sets, target, muscle, category}, extra || {});
+}
+function _fbT(name, duration, sets, target, muscle, category, extra) {
+  return Object.assign({name, type:'time', duration, sets, target, muscle, category}, extra || {});
+}
+function buildFullBody(len, levelIdx) {
+  const good = len === 'good';
+  const li = (levelIdx === undefined) ? getFbLevelIndex(state.sessionsCompleted) : levelIdx;
+  const L = FB_LEVELS[li];
+  const rounds = L.rounds + (good ? 1 : 0);
+  const W = L.work;
+  const ex = [];
+  const quick = ['Wake-up mobility','Shoulder, neck & wrist prehab','Stretch'];
+  const add = (block, list) => list.forEach(e => { e.block = block; if (quick.indexOf(block) >= 0) e.prep = 5; ex.push(e); });
+
+  add('Wake-up mobility', [
+    _fbR('Cat-Cow', 8, 1, 'Slow — breathe with the movement', 'Spine', 'stretch', {window:30, rest:10}),
+    _fbR('Chin Tucks', 8, 1, 'Glide head straight back, long neck', 'Neck', 'stretch', {window:30, rest:10}),
+    _fbT('Wrist Circles', 30, 1, 'Both directions — slow and full', 'Wrists', 'stretch', {rest:10}),
+    _fbT('Hip Circles', 40, 1, 'Big slow circles — switch direction halfway', 'Hips', 'stretch', {rest:10}),
+    _fbT("World's Greatest Stretch", 40, 1, 'Each side — switch halfway', 'Full Body', 'stretch', {rest:10})
+  ]);
+  add('Rope switch-on', [
+    _fbT('Skipping', 45, good ? 4 : 3, 'Light quick bounces — stay tall', 'Calves', 'bodyweight', {rest:15})
+  ]);
+  const pS = 1;
+  const prehab = [
+    _fbR('Band Pull-Aparts', 12, pS, 'Maroon band — squeeze shoulder blades', 'Rear Delts', 'bodyweight', {window:30, rest:20}),
+    _fbR('Band External Rotations', 10, pS, 'Maroon band, elbow at side — each arm', 'Rotator Cuff', 'bodyweight', {window:30, rest:20}),
+    _fbR('Wall Angels', 8, pS, 'Back flat on the wall — slow', 'Shoulders', 'bodyweight', {window:30, rest:20}),
+    _fbR('Light Overhead Press', 6, 2, '1.5kg each hand — slow, form first', 'Shoulders', 'strength', {window:30, rest:20}),
+    _fbR('Wrist Curls', 10, 1, '1.5kg — slow, full range', 'Forearms', 'strength', {window:30, rest:20}),
+    _fbR('Reverse Wrist Curls', 10, 1, '1.5kg — slow, full range', 'Forearms', 'strength', {window:30, rest:20}),
+    _fbR('Scapular Pulls', 6, pS, 'Hang on the bar, arms straight, pull shoulders down', 'Back', 'strength', {window:30, rest:20})
+  ];
+  if (good) prehab.push(_fbR('Prone Y-T-W Raises', 6, 2, '1.5kg — face down, light and slow', 'Rear Delts', 'strength', {window:30, rest:20}));
+  add('Shoulder, neck & wrist prehab', prehab);
+
+  const floorPush = li >= 2;
+  const strength = [
+    _fbR('KB Swing', L.reps, rounds, '12kg kettlebell, two hands — hips drive', 'Glutes', 'compound', {window:W}),
+    _fbR('Goblet Squat', L.reps, rounds, '12kg kettlebell — chest tall', 'Quads', 'compound', {window:W}),
+    floorPush
+      ? _fbR('Push-Ups', L.push, rounds, 'Floor — body in one line', 'Chest', 'strength', {window:W})
+      : _fbR('Incline Push-Ups', L.push, rounds, 'Hands on the step — body in one line', 'Chest', 'strength', {window:W}),
+    _fbR('One-Arm Dumbbell Row', L.reps, rounds, '5kg — each side, switch halfway', 'Back', 'strength', {window:W, rest:20}),
+    _fbR('Step-Ups', L.reps, rounds, 'Each leg, switch halfway', 'Quads', 'bodyweight', {window:W}),
+    _fbR('Negative Pull-Ups', L.neg, rounds, 'Slow 5s descent', 'Back', 'strength', {window:W}),
+    _fbT('Suitcase Carry', W, rounds, 'One 5kg dumbbell — walk tall, switch hands halfway', 'Core', 'core', {rest:20})
+  ];
+  if (good) strength.push(_fbT('Farmer Carry', W, rounds, '5kg each hand — walk tall', 'Grip', 'core', {rest:20}));
+  add('Strength circuit', strength);
+
+  add('Footwork finisher', [
+    _fbT('Pogo Hops', 30, good ? 2 : 1, 'Stiff ankles, quiet landings', 'Calves', 'bodyweight', {rest:15}),
+    _fbT('Step Toe Taps', 30, good ? 2 : 1, 'Quick alternate toe taps on the step', 'Calves', 'bodyweight', {rest:15}),
+    _fbT('Lateral Line Hops', 30, good ? 2 : 1, 'Hop side to side over a line', 'Calves', 'bodyweight', {rest:15})
+  ]);
+  add('Core & APT', [
+    _fbT('Dead Bug', 30, 2, 'Slow — lower back stays flat', 'Core', 'core'),
+    _fbT('Side Plank', good ? 40 : 30, good ? 2 : 1, 'Each side — hips high, switch halfway', 'Core', 'core'),
+    _fbR('Bird Dog', 8, good ? 2 : 1, 'Each side — slow, hips level', 'Core', 'core', {window:30})
+  ]);
+  const stretch = [
+    _fbT('Tennis Ball Foot Roll', good ? 60 : 40, 1, 'Roll the arch of each foot', 'Feet', 'stretch', {rest:10}),
+    _fbT('Tennis Ball Upper Back', good ? 60 : 40, 1, 'Ball between shoulder blades and the wall', 'Upper Back', 'stretch', {rest:10}),
+    _fbT('Hip Flexor Stretch', good ? 60 : 30, 1, 'Each side — tuck the pelvis', 'Hip Flexors', 'stretch', {rest:10}),
+    _fbT('Hamstring Band Stretch', good ? 60 : 30, 1, 'Each side — maroon band', 'Hamstrings', 'stretch', {rest:10}),
+    _fbT('Doorway Chest Stretch', 30, 1, 'Forearm on the frame, gentle', 'Chest', 'stretch', {rest:10}),
+    _fbT('Neck Stretch', 30, 1, 'Gentle — switch sides halfway', 'Neck', 'stretch', {rest:10})
+  ];
+  if (good) {
+    stretch.push(_fbT('Pigeon Pose', 60, 1, 'Each side — breathe and sink', 'Hips', 'stretch', {rest:10}));
+    stretch.push(_fbT('Dead Hang', 30, 2, 'Pull-up bar — relax the shoulders', 'Grip', 'stretch', {rest:10}));
+  }
+  add('Stretch', stretch);
+
+  return {
+    day: good ? 'FULL BODY · GOOD DAY' : 'FULL BODY · NORMAL',
+    focus: 'Session ' + getSessionNumber() + ' · ' + L.name + ' · ' + rounds + ' rounds · ' + W + 's work',
+    tags: good ? ['Full Body','Mobility','Prehab','Strength','60 min'] : ['Full Body','Mobility','Prehab','Strength','35-40 min'],
+    exercises: ex
+  };
+}
+function getPlanForToday(td) {
+  if (td.isOffice) return WORKOUT_PLANS.office_morning;
+  return buildFullBody(td.sessionLength || state.lastSessionLength || 'normal');
+}
+function setSessionLength(len) {
+  try {
+    const td = getTodayData();
+    td.sessionLength = len;
+    state.lastSessionLength = len;
+    delete td.customExercises; // rebuilt from the chosen length
+    saveState();
+    renderWorkout();
+  } catch(e) { console.error('setSessionLength', e); }
+}
+function markFullBodyDone() {
+  try {
+    const td = getTodayData();
+    if (td.isOffice || td.fbCounted) return;
+    td.fbCounted = true;
+    state.sessionsCompleted = (state.sessionsCompleted || 0) + 1;
+    saveState();
+  } catch(e) {}
+}
+// New exercises join the swap library (nothing existing is removed)
+(function registerFbExercises() {
+  const groupOf = {
+    'Light Overhead Press':'Push', 'Incline Push-Ups':'Push',
+    'Band External Rotations':'Pull', 'Scapular Pulls':'Pull', 'Prone Y-T-W Raises':'Pull', 'Reverse Wrist Curls':'Pull',
+    'Step-Ups':'Legs & Glutes', 'Skipping':'Legs & Glutes', 'Pogo Hops':'Legs & Glutes', 'Step Toe Taps':'Legs & Glutes', 'Lateral Line Hops':'Legs & Glutes',
+    'Wall Angels':'Core & Posture', 'Suitcase Carry':'Core & Posture', 'Side Plank':'Core & Posture',
+    'Chin Tucks':'Stretch & Mobility', 'Wrist Circles':'Stretch & Mobility', 'Hip Circles':'Stretch & Mobility', "World's Greatest Stretch":'Stretch & Mobility',
+    'Tennis Ball Foot Roll':'Stretch & Mobility', 'Tennis Ball Upper Back':'Stretch & Mobility', 'Hamstring Band Stretch':'Stretch & Mobility',
+    'Doorway Chest Stretch':'Stretch & Mobility', 'Neck Stretch':'Stretch & Mobility', 'Pigeon Pose':'Stretch & Mobility'
+  };
+  buildFullBody('good', 0).exercises.forEach(e => {
+    if (EXERCISE_LIBRARY.some(x => x.name === e.name)) return;
+    const copy = Object.assign({}, e); delete copy.block;
+    copy.group = groupOf[e.name] || 'Core & Posture';
+    EXERCISE_LIBRARY.push(copy);
+  });
+})();
+
+// ===================== FORM CUES (spoken before the move + do / don't card) =====================
+// [spoken cue, [do], [don't]]  — the "mid-session" reminder is built from the first do and don't.
+const FORM_CUES = {
+  'Cat-Cow': ['Move slowly with your breath. Round, then arch, one bone at a time.', ['Breathe in as you arch','Breathe out as you round'], ['rush it','shrug the shoulders to the ears']],
+  'Chin Tucks': ['Glide your head straight back, like making a double chin. Eyes stay level.', ['Keep eyes level','Lengthen the back of the neck'], ['tilt the head down','jut the chin forward']],
+  'Wrist Circles': ['Slow full circles, both directions.', ['Move through the full range','Keep forearms relaxed'], ['force a painful range']],
+  'Hip Circles': ['Big slow circles with the hips. Switch direction halfway.', ['Keep the chest tall','Move from the hips'], ['swing the knees only']],
+  "World's Greatest Stretch": ['Deep lunge, hand down inside the foot, then rotate and reach up.', ['Back leg long and strong','Follow your hand with your eyes'], ['let the back knee collapse','rush the rotation']],
+  'Skipping': ['Stay tall, elbows in, light quick bounces on the balls of your feet.', ['Wrists turn the rope','Land softly, knees soft'], ['jump high','hunch the shoulders']],
+  'Band Pull-Aparts': ['Arms straight at chest height. Pull the band apart, squeeze shoulder blades.', ['Ribs stay down','Squeeze shoulder blades together'], ['shrug the shoulders','arch the lower back']],
+  'Band External Rotations': ['Elbow pinned to your side. Rotate the hand outward, slow and light.', ['Elbow stays at the side','Slow in, slow out'], ['swing the arm','let the shoulder hike up']],
+  'Wall Angels': ['Back, head and hips on the wall. Slide the arms up and down slowly.', ['Keep ribs flat on the wall','Go only as high as form allows'], ['arch the lower back','force it past a pinch']],
+  'Light Overhead Press': ['Light weight, slow press. Ribs down, glutes tight. Form over everything.', ['Ribs down, glutes tight','Press straight up beside the ears'], ['lean back','push through a pinch in the shoulder']],
+  'Wrist Curls': ['Forearms on your thighs, curl the weight up slowly and lower slowly.', ['Forearm stays supported','Full range, slow'], ['bounce the weight']],
+  'Reverse Wrist Curls': ['Palms down, forearms supported. Lift the back of the hand slowly.', ['Forearm stays supported','Slow lowering'], ['swing the weight']],
+  'Scapular Pulls': ['Hang with straight arms. Pull your shoulder blades down, without bending the elbows.', ['Arms stay straight','Shoulders move away from ears'], ['bend the elbows','swing']],
+  'Prone Y-T-W Raises': ['Face down. Lift arms into a Y, then T, then W. Light and slow.', ['Squeeze shoulder blades','Neck stays long'], ['lift with the neck','use momentum']],
+  'KB Swing': ['Two hands. Hinge at the hips, snap them forward. Arms are just ropes.', ['Flat back, hips drive','Squeeze glutes at the top'], ['squat the swing','lift with the arms']],
+  'Goblet Squat': ['Hold the kettlebell at your chest. Sit between your heels, chest tall.', ['Chest tall, elbows inside knees','Heels stay down'], ['let the knees cave in','round the back']],
+  'Incline Push-Ups': ['Hands on the step, body in one straight line. Lower slowly.', ['Glutes and core tight','Elbows about 45 degrees'], ['sag the hips','flare the elbows wide']],
+  'Push-Ups': ['Body in one straight line. Lower with control, press away from the floor.', ['Glutes and core tight','Elbows about 45 degrees'], ['sag the hips','flare the elbows wide']],
+  'One-Arm Dumbbell Row': ['Flat back. Pull the elbow toward your hip. Switch sides halfway.', ['Back flat, neck neutral','Pull elbow to hip'], ['twist the torso','shrug the shoulder']],
+  'Step-Ups': ['Whole foot on the step. Drive up through the heel. Switch legs halfway.', ['Drive through the heel','Stand tall at the top'], ['push off the back foot','let the knee cave in']],
+  'Negative Pull-Ups': ['Jump or step to the top. Lower yourself slowly over five seconds.', ['Shoulders down and back','Control the whole way down'], ['drop fast','shrug the shoulders']],
+  'Suitcase Carry': ['One dumbbell at your side. Walk tall, do not lean. Switch hands halfway.', ['Ribs stacked over hips','Walk slowly and tall'], ['lean toward the weight']],
+  'Farmer Carry': ['A dumbbell in each hand. Walk tall, shoulders back and down.', ['Shoulders back and down','Steady steps'], ['let the shoulders round forward']],
+  'Pogo Hops': ['Stiff ankles. Quick small hops, quiet landings.', ['Stay tall','Push the floor away quickly'], ['bend the knees a lot','land heavy']],
+  'Step Toe Taps': ['Quick alternate toe taps on the step. Stay light.', ['Stay tall','Quick light touches'], ['stamp','lean back']],
+  'Lateral Line Hops': ['Hop side to side over the line. Soft quiet landings.', ['Land softly on the balls of the feet','Keep hips under shoulders'], ['collapse the knees in']],
+  'Dead Bug': ['Lower back pressed to the floor. Move opposite arm and leg slowly.', ['Lower back stays flat','Exhale as the limbs extend'], ['let the back arch','rush']],
+  'Side Plank': ['Elbow under shoulder. Lift the hips so the body is in one line.', ['Hips high, body in one line','Breathe steadily'], ['let the hips sag','roll forward or back']],
+  'Bird Dog': ['Opposite arm and leg out long. Hips stay level, like a tray on your back.', ['Hips stay level','Reach long, do not lift high'], ['arch the lower back','rotate the hips']],
+  'Tennis Ball Foot Roll': ['Roll slowly along the arch. Pause on tender spots and breathe.', ['Slow and controlled','Light to moderate pressure'], ['roll onto sharp pain']],
+  'Tennis Ball Upper Back': ['Ball between the shoulder blades and the wall. Small slow movements.', ['Keep it off the spine itself','Breathe out slowly'], ['roll over the bones of the spine']],
+  'Hip Flexor Stretch': ['Back knee down, tuck your pelvis, squeeze the back glute. Feel the front of the hip.', ['Tuck the pelvis','Ribs down'], ['arch the lower back']],
+  'Hamstring Band Stretch': ['Lie down, band around the foot, leg straight up. Gentle pull.', ['Keep the other leg long','Relax the shoulders'], ['bounce','lock the knee hard']],
+  'Doorway Chest Stretch': ['Forearm on the frame, step through gently. Stay relaxed.', ['Ribs down','Gentle stretch only'], ['push into pain','arch the back']],
+  'Neck Stretch': ['Ear toward shoulder, gently. Switch sides halfway.', ['Keep shoulders down','Breathe slowly'], ['pull hard on the head']],
+  'Pigeon Pose': ['Front shin across, back leg long. Fold gently forward and breathe.', ['Hips square','Breathe into the hip'], ['force the knee','push into pain']],
+  'Dead Hang': ['Hang with relaxed, active shoulders. Breathe.', ['Shoulders slightly engaged','Grip firm'], ['shrug up to the ears','swing']]
+};
+function getFormCue(name) { return FORM_CUES[name] || null; }
+function formCardHtml(name) {
+  const c = getFormCue(name);
+  if (!c) return '';
+  return '<div class="form-card"><div class="form-do"><b>DO</b>' + c[1].map(x => '<div>✓ ' + x + '</div>').join('') +
+    '</div><div class="form-dont"><b>DON\'T</b>' + c[2].map(x => '<div>✕ ' + x + '</div>').join('') + '</div></div>';
+}
+
+
 // ===================== TODAY'S CUSTOM EXERCISES =====================
 function getTodayExercises() {
   const td = getTodayData();
   if (!td.customExercises) {
-    const plan = td.isOffice ? WORKOUT_PLANS.office_morning : WORKOUT_PLANS.home[td.workoutDay%7];
+    const plan = getPlanForToday(td);
     td.customExercises = plan.exercises.map((ex,i) => ({...ex, uid:'ex-'+Date.now()+'-'+i}));
     saveState();
   }
@@ -1413,10 +1638,19 @@ function moveExercise(fromIdx, toIdx, e) {
 function renderWorkout() {
   try {
     const td = getTodayData();
-    const plan = td.isOffice ? WORKOUT_PLANS.office_morning : WORKOUT_PLANS.home[td.workoutDay%7];
+    const plan = getPlanForToday(td);
     if (!td.progressionOverrides) td.progressionOverrides={};
     $('wd-day').textContent=plan.day; $('wd-focus').textContent=plan.focus;
     $('wd-tags').innerHTML=plan.tags.map(t=>'<span class="wd-tag">'+t+'</span>').join('');
+    const lt=$('len-toggle');
+    if(lt){
+      if(td.isOffice){ lt.style.display='none'; }
+      else{
+        const cur=td.sessionLength||state.lastSessionLength||'normal';
+        lt.style.display='flex';
+        lt.innerHTML='<button class="'+(cur==='normal'?'active':'')+'" onclick="setSessionLength(\'normal\')">Normal · 35–40 min</button><button class="'+(cur==='good'?'active':'')+'" onclick="setSessionLength(\'good\')">Good day · 60 min</button>';
+      }
+    }
 
     // MUST declare exercises BEFORE using it
     const exercises = getTodayExercises();
@@ -1427,9 +1661,9 @@ function renderWorkout() {
     exercises.forEach((ex, i) => {
       const ov = td.progressionOverrides[ex.name]||{};
       const dur = ov.duration||ex.duration||45;
-      const workPerSet = ex.type==='reps' ? 45 : dur;
-      const restTime = REST_TIMES[ex.category]||30;
-      totalSecs += 10;
+      const workPerSet = ex.type==='reps' ? workWindow(ex) : dur;
+      const restTime = getRestTime(ex);
+      totalSecs += (ex.prep || 10);
       totalSecs += workPerSet * ex.sets;
       totalSecs += restTime * (ex.sets - 1);
       if (i < exercises.length - 1) totalSecs += restTime;
@@ -1439,8 +1673,10 @@ function renderWorkout() {
     if (durEl) durEl.textContent = '⏱ Est. ' + estMins + ' min';
 
     let h='';
+    let lastBlock='';
     exercises.forEach((ex,i)=>{
       const done=completedExercises.includes(i);
+      if(ex.block && ex.block!==lastBlock){ lastBlock=ex.block; h+='<div class="ex-block">'+ex.block+'</div>'; }
       const ov=td.progressionOverrides[ex.name]||{};
       const reps=ov.reps||ex.reps, dur=ov.duration||ex.duration;
       const detail=ex.type==='reps'?ex.sets+' sets × '+reps+' reps':ex.sets+' sets × '+dur+'s';
@@ -1452,6 +1688,7 @@ function renderWorkout() {
       h+='<div class="ex-badge '+(ex.type==='reps'?'reps':'time')+'">'+(ex.type==='reps'?'REPS':'TIME')+'</div></div>';
       h+='<div class="ex-detail">'+detail+' · '+ex.target+'</div><div class="ex-muscle">'+ex.muscle+'</div>';
       h+=imgHtml;
+      if(getFormCue(ex.name)) h+='<details class="form-details"><summary>FORM — DO / DON\'T</summary>'+formCardHtml(ex.name)+'</details>';
       h+='<div class="ex-sets">'+Array(ex.sets).fill(0).map((_,s)=>'<div class="ex-set-dot" id="dot-'+i+'-'+s+'"></div>').join('')+'</div>';
       h+='<div class="reorder-btns">';
       if(i>0) h+='<button class="reorder-btn edge" onclick="moveExercise('+i+',0,event)" title="To top">⤒ Top</button>';
