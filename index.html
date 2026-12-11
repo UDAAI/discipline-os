@@ -604,6 +604,107 @@ const IMAGE_MAP = {
   'Full Body Stretch': {move:['hip-flexor-move.jpg'],    muscles:['hip-flexor-muscles.jpg']},
 };
 
+// Photos from the public-domain Free Exercise DB (Unlicense), reviewed for form/equipment fit
+const PHOTO_FILES = {
+ "Cat-Cow": [
+  "cat-stretch-1.jpg",
+  "cat-stretch-2.jpg"
+ ],
+ "Hip Circles": [
+  "standing-hip-circles-1.jpg",
+  "standing-hip-circles-2.jpg"
+ ],
+ "World's Greatest Stretch": [
+  "worlds-greatest-stretch-1.jpg",
+  "worlds-greatest-stretch-2.jpg"
+ ],
+ "Skipping": [
+  "rope-jumping-1.jpg",
+  "rope-jumping-2.jpg"
+ ],
+ "Band Pull-Aparts": [
+  "band-pull-apart-1.jpg",
+  "band-pull-apart-2.jpg"
+ ],
+ "Band External Rotations": [
+  "external-rotation-with-band-1.jpg",
+  "external-rotation-with-band-2.jpg"
+ ],
+ "Light Overhead Press": [
+  "dumbbell-shoulder-press-1.jpg",
+  "dumbbell-shoulder-press-2.jpg"
+ ],
+ "Wrist Curls": [
+  "palms-up-dumbbell-wrist-curl-over-a-bench-1.jpg",
+  "palms-up-dumbbell-wrist-curl-over-a-bench-2.jpg"
+ ],
+ "Reverse Wrist Curls": [
+  "palms-down-dumbbell-wrist-curl-over-a-bench-1.jpg",
+  "palms-down-dumbbell-wrist-curl-over-a-bench-2.jpg"
+ ],
+ "Scapular Pulls": [
+  "scapular-pull-up-1.jpg",
+  "scapular-pull-up-2.jpg"
+ ],
+ "Goblet Squat": [
+  "goblet-squat-1.jpg",
+  "goblet-squat-2.jpg"
+ ],
+ "Incline Push-Ups": [
+  "incline-push-up-1.jpg",
+  "incline-push-up-2.jpg"
+ ],
+ "Push-Ups": [
+  "pushups-1.jpg",
+  "pushups-2.jpg"
+ ],
+ "One-Arm Dumbbell Row": [
+  "one-arm-dumbbell-row-1.jpg",
+  "one-arm-dumbbell-row-2.jpg"
+ ],
+ "Negative Pull-Ups": [
+  "pullups-1.jpg",
+  "pullups-2.jpg"
+ ],
+ "Lateral Line Hops": [
+  "lateral-cone-hops-1.jpg",
+  "lateral-cone-hops-2.jpg"
+ ],
+ "Dead Bug": [
+  "dead-bug-1.jpg",
+  "dead-bug-2.jpg"
+ ],
+ "Side Plank": [
+  "side-bridge-1.jpg",
+  "side-bridge-2.jpg"
+ ],
+ "Plank": [
+  "plank-1.jpg",
+  "plank-2.jpg"
+ ],
+ "Tennis Ball Foot Roll": [
+  "foot-smr-1.jpg",
+  "foot-smr-2.jpg"
+ ],
+ "Hip Flexor Stretch": [
+  "kneeling-hip-flexor-1.jpg",
+  "kneeling-hip-flexor-2.jpg"
+ ],
+ "Dumbbell Shoulder Press": [
+  "dumbbell-shoulder-press-1.jpg",
+  "dumbbell-shoulder-press-2.jpg"
+ ],
+ "Lateral Raises": [
+  "side-lateral-raise-1.jpg",
+  "side-lateral-raise-2.jpg"
+ ],
+ "Decline Push-Ups": [
+  "decline-push-up-1.jpg",
+  "decline-push-up-2.jpg"
+ ]
+};
+Object.keys(PHOTO_FILES).forEach(n => { IMAGE_MAP[n] = {move: PHOTO_FILES[n], muscles: []}; });
+
 function getRestTime(ex) {
   if (ex.rest != null) return ex.rest;
   return REST_TIMES[ex.category] || 30;
