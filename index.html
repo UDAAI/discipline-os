@@ -566,7 +566,7 @@ const QUOTES = [
 ];
 
 const REST_TIMES = { strength:45, compound:45, bodyweight:30, core:20, stretch:15 };
-const BILATERAL = ['Step-Ups','Side Plank','Band External Rotations','Hip Circles',"World's Greatest Stretch",'Hamstring Band Stretch','Pigeon Pose','Neck Stretch','Suitcase Carry','Tennis Ball Foot Roll','Doorway Chest Stretch','One-Arm Dumbbell Row','Bird Dog','Hip Flexor Stretch','Reverse Lunges','Dead Hang','Glute Bridge Hold','Hip Thrusts','Cat-Cow'];
+const BILATERAL = ['Tennis Ball Shoulder Release','Step-Ups','Side Plank','Band External Rotations','Hip Circles',"World's Greatest Stretch",'Hamstring Band Stretch','Pigeon Pose','Neck Stretch','Suitcase Carry','Tennis Ball Foot Roll','Doorway Chest Stretch','One-Arm Dumbbell Row','Bird Dog','Hip Flexor Stretch','Reverse Lunges','Dead Hang','Glute Bridge Hold','Hip Thrusts','Cat-Cow'];
 const BASE_URL = 'https://udaai.github.io/discipline-os/images/';
 const IMAGE_MAP = {
   'Dead Bug':           {move:['dead-bug-move.jpg'],     muscles:['dead-bug-muscles.jpg']},
@@ -1462,6 +1462,7 @@ const EXERCISE_LIBRARY = [
   {name:'Cat-Cow',type:'reps',reps:15,sets:2,target:'Spinal mobility',muscle:'Spine',category:'stretch',group:'Stretch & Mobility'},
   {name:'Full Body Stretch',type:'time',duration:60,sets:2,target:'Full mobility',muscle:'Full Body',category:'stretch',group:'Stretch & Mobility'},
 ];
+const OVERHEAD_MOVES = ['Light Overhead Press','Dumbbell Shoulder Press','Pike Push-Ups','Dumbbell Thruster'];
 const POOL_GROUPS = ['Push','Pull','Legs & Glutes','Core & Posture','Stretch & Mobility'];
 
 // ===================== FULL BODY SESSION (replaces the 7-day split for home days) =====================
@@ -1504,15 +1505,17 @@ function buildFullBody(len, levelIdx) {
   ]);
   const pS = 1;
   const prehab = [
-    _fbR('Band Pull-Aparts', 12, pS, 'Maroon band — squeeze shoulder blades', 'Rear Delts', 'bodyweight', {window:30, rest:20}),
+    _fbR('Band Pull-Aparts', 12, 2, 'Maroon band — squeeze shoulder blades', 'Rear Delts', 'bodyweight', {window:30, rest:20}),
     _fbR('Band External Rotations', 10, pS, 'Maroon band, elbow at side — each arm', 'Rotator Cuff', 'bodyweight', {window:30, rest:20}),
-    _fbR('Wall Angels', 8, pS, 'Back flat on the wall — slow', 'Shoulders', 'bodyweight', {window:30, rest:20}),
-    _fbR('Light Overhead Press', 6, 2, '1.5kg each hand — slow, form first', 'Shoulders', 'strength', {window:30, rest:20}),
+    _fbR('Wall Angels', 8, 2, 'Back flat on the wall — slow, only as high as it feels clean', 'Shoulders', 'bodyweight', {window:30, rest:20}),
+    _fbR('Scapular Push-Ups', 8, 2, 'Arms straight — let the shoulder blades sink together, then spread', 'Shoulder Blades', 'bodyweight', {window:30, rest:20}),
     _fbR('Wrist Curls', 10, 1, '1.5kg — slow, full range', 'Forearms', 'strength', {window:30, rest:20}),
     _fbR('Reverse Wrist Curls', 10, 1, '1.5kg — slow, full range', 'Forearms', 'strength', {window:30, rest:20}),
     _fbR('Scapular Pulls', 6, pS, 'Hang on the bar, arms straight, pull shoulders down', 'Back', 'strength', {window:30, rest:20})
   ];
   if (good) prehab.push(_fbR('Prone Y-T-W Raises', 6, 2, '1.5kg — face down, light and slow', 'Rear Delts', 'strength', {window:30, rest:20}));
+  // Overhead pressing is paused (shoulder clicks). It only returns after the retest is passed.
+  if (state.overheadOk) prehab.splice(5, 0, _fbR('Light Overhead Press', 6, 2, '1.5kg each hand — slow, form first, stop if it clicks', 'Shoulders', 'strength', {window:30, rest:20}));
   add('Shoulder, neck & wrist prehab', prehab);
 
   const floorPush = li >= 2;
@@ -1543,6 +1546,7 @@ function buildFullBody(len, levelIdx) {
   const stretch = [
     _fbT('Tennis Ball Foot Roll', good ? 60 : 40, 1, 'Roll the arch of each foot', 'Feet', 'stretch', {rest:10}),
     _fbT('Tennis Ball Upper Back', good ? 60 : 40, 1, 'Ball between shoulder blades and the wall', 'Upper Back', 'stretch', {rest:10}),
+    _fbT('Tennis Ball Shoulder Release', good ? 60 : 40, 1, 'Ball against the wall under the shoulder blade — each side, left first', 'Shoulder Blades', 'stretch', {rest:10}),
     _fbT('Hip Flexor Stretch', good ? 60 : 30, 1, 'Each side — tuck the pelvis', 'Hip Flexors', 'stretch', {rest:10}),
     _fbT('Hamstring Band Stretch', good ? 60 : 30, 1, 'Each side — maroon band', 'Hamstrings', 'stretch', {rest:10}),
     _fbT('Doorway Chest Stretch', 30, 1, 'Forearm on the frame, gentle', 'Chest', 'stretch', {rest:10}),
@@ -1575,6 +1579,35 @@ function setSessionLength(len) {
     renderWorkout();
   } catch(e) { console.error('setSessionLength', e); }
 }
+// ---- Overhead retest: prompted after 15 sessions, then every 10 more if not passed ----
+function overheadRetestDue() {
+  if (state.overheadOk) return false;
+  return (state.sessionsCompleted || 0) >= (state.overheadNextCheck || 15);
+}
+function answerOverheadRetest(result) {
+  try {
+    state.overheadLog = state.overheadLog || [];
+    state.overheadLog.push({date:getDateKey(), sessions:state.sessionsCompleted||0, result});
+    if (result === 'clean') state.overheadOk = true;           // add the 1.5kg light press back
+    else state.overheadNextCheck = (state.sessionsCompleted || 0) + 10;
+    const td = getTodayData();
+    if (result === 'clean') delete td.customExercises;          // rebuild today with the press
+    saveState();
+    speak(result === 'clean' ? 'Good. Light overhead press is back, 1.5 kilos, form first.' : 'Okay. We keep it out and check again in ten sessions.');
+    renderWorkout();
+  } catch(e) { console.error('answerOverheadRetest', e); }
+}
+function overheadRetestCard() {
+  if (!overheadRetestDue()) return '';
+  return '<div class="card" style="border-color:var(--warning)"><div class="label" style="color:var(--warning)">OVERHEAD RETEST</div>' +
+    '<div style="font-size:14px;line-height:1.5;margin:8px 0 12px">You have done ' + (state.sessionsCompleted||0) + ' sessions. Stand tall, ribs down, and slowly raise both arms overhead with <b>no weight</b>, 5 times. Compare the left shoulder to before: clicking, any pain, or catching?</div>' +
+    '<div style="display:flex;flex-direction:column;gap:8px">' +
+    '<button class="data-btn" onclick="answerOverheadRetest(\'clean\')"><div><div class="data-btn-label">Smooth — no click, no pain</div><div class="data-btn-sub">Add the 1.5kg light press back</div></div></button>' +
+    '<button class="data-btn" onclick="answerOverheadRetest(\'clicks\')"><div><div class="data-btn-label">Still clicks (no pain)</div><div class="data-btn-sub">Keep it out, ask again in 10 sessions</div></div></button>' +
+    '<button class="data-btn" onclick="answerOverheadRetest(\'pain\')"><div><div class="data-btn-label">Pain or catching</div><div class="data-btn-sub">Keep it out — if this persists, see a physio</div></div></button>' +
+    '</div></div>';
+}
+
 function markFullBodyDone() {
   try {
     const td = getTodayData();
@@ -1592,10 +1625,11 @@ function markFullBodyDone() {
     'Step-Ups':'Legs & Glutes', 'Skipping':'Legs & Glutes', 'Pogo Hops':'Legs & Glutes', 'Step Toe Taps':'Legs & Glutes', 'Lateral Line Hops':'Legs & Glutes',
     'Wall Angels':'Core & Posture', 'Suitcase Carry':'Core & Posture', 'Side Plank':'Core & Posture',
     'Chin Tucks':'Stretch & Mobility', 'Wrist Circles':'Stretch & Mobility', 'Hip Circles':'Stretch & Mobility', "World's Greatest Stretch":'Stretch & Mobility',
-    'Tennis Ball Foot Roll':'Stretch & Mobility', 'Tennis Ball Upper Back':'Stretch & Mobility', 'Hamstring Band Stretch':'Stretch & Mobility',
+    'Tennis Ball Foot Roll':'Stretch & Mobility', 'Tennis Ball Upper Back':'Stretch & Mobility', 'Tennis Ball Shoulder Release':'Stretch & Mobility', 'Scapular Push-Ups':'Pull', 'Hamstring Band Stretch':'Stretch & Mobility',
     'Doorway Chest Stretch':'Stretch & Mobility', 'Neck Stretch':'Stretch & Mobility', 'Pigeon Pose':'Stretch & Mobility'
   };
-  buildFullBody('good', 0).exercises.forEach(e => {
+  const lib = buildFullBody('good', 0).exercises.concat([_fbR('Light Overhead Press', 6, 2, '1.5kg each hand — slow, form first', 'Shoulders', 'strength', {window:30, rest:20})]);
+  lib.forEach(e => {
     if (EXERCISE_LIBRARY.some(x => x.name === e.name)) return;
     const copy = Object.assign({}, e); delete copy.block;
     copy.group = groupOf[e.name] || 'Core & Posture';
@@ -1619,6 +1653,8 @@ const FORM_CUES = {
   'Wrist Curls': ['Forearms on your thighs, curl the weight up slowly and lower slowly.', ['Forearm stays supported','Full range, slow'], ['bounce the weight']],
   'Reverse Wrist Curls': ['Palms down, forearms supported. Lift the back of the hand slowly.', ['Forearm stays supported','Slow lowering'], ['swing the weight']],
   'Scapular Pulls': ['Hang with straight arms. Pull your shoulder blades down, without bending the elbows.', ['Arms stay straight','Shoulders move away from ears'], ['bend the elbows','swing']],
+  'Scapular Push-Ups': ['Arms straight in a push-up position. Let the chest sink between the shoulder blades, then push the floor away. Elbows do not bend.', ['Arms stay straight','Spread the shoulder blades wide at the top'], ['bend the elbows','sag the lower back']],
+  'Tennis Ball Shoulder Release': ['Ball between the wall and the muscle beside your shoulder blade. Lean in gently, breathe, and switch sides halfway.', ['Gentle pressure, breathe out','Left side first, a little longer'], ['roll onto the bone or the spine','push into sharp pain']],
   'Prone Y-T-W Raises': ['Face down. Lift arms into a Y, then T, then W. Light and slow.', ['Squeeze shoulder blades','Neck stays long'], ['lift with the neck','use momentum']],
   'KB Swing': ['Two hands. Hinge at the hips, snap them forward. Arms are just ropes.', ['Flat back, hips drive','Squeeze glutes at the top'], ['squat the swing','lift with the arms']],
   'Goblet Squat': ['Hold the kettlebell at your chest. Sit between your heels, chest tall.', ['Chest tall, elbows inside knees','Heels stay down'], ['let the knees cave in','round the back']],
@@ -1681,7 +1717,8 @@ function renderPool() {
       html += '<div class="pool-group-label">'+group+'</div>';
       exs.forEach(ex => {
         const detail = ex.type==='reps'?ex.sets+'×'+ex.reps+' reps':ex.sets+'×'+ex.duration+'s';
-        html += '<div class="pool-exercise-item"><div><div class="pool-ex-name">'+ex.name+'</div><div class="pool-ex-detail">'+detail+' · '+ex.muscle+'</div></div>';
+        const ohWarn = (OVERHEAD_MOVES.indexOf(ex.name)>=0 && !state.overheadOk) ? ' <span style="color:var(--warning);font-size:11px">⚠ overhead — paused</span>' : '';
+        html += '<div class="pool-exercise-item"><div><div class="pool-ex-name">'+ex.name+ohWarn+'</div><div class="pool-ex-detail">'+detail+' · '+ex.muscle+'</div></div>';
         html += '<button class="pool-add-btn" onclick="addExFromPool(\''+ex.name+'\',this)">+ Add</button></div>';
       });
     });
@@ -1801,7 +1838,7 @@ function renderWorkout() {
       h+='</div>';
       h+='</div>';
     });
-    $('exercise-list').innerHTML=h;
+    $('exercise-list').innerHTML=(td.isOffice?'':overheadRetestCard())+h;
   } catch(e){ console.error('renderWorkout',e); }
 }
 

@@ -62,7 +62,7 @@
 **The Good day version adds:** 2 more rope rounds, one extra strength round, prone Y-T-W raises (1.5 kg), a farmer carry (5 kg dumbbells), and a 10-min stretch including pigeon pose and a dead hang.
 
 ## Shoulder safety rules
-- No overhead pressing in the early sessions. Reintroduce it later starting at 1.5 kg, and confirm the timing with the user.
+- **Overhead pressing is paused** (left shoulder clicks overhead, no pain). It is not in the daily session. After 15 sessions the Workout tab shows an overhead retest card (no weight, 5 slow reps). Only a "smooth" answer adds the 1.5 kg light press back (`state.overheadOk`); "still clicks" or "pain" re-asks after 10 more sessions. Overhead moves in the swap pool are labelled paused. Extra shoulder-blade/upper-back work replaces it: wall angels, scapular push-ups, band pull-aparts, tennis-ball release on the wall.
 - The prehab block always comes before strength work.
 - Increase load only when form is clean.
 - If pain is reported, swap out pushing and hanging moves for that session and suggest seeing a physio if it persists.
