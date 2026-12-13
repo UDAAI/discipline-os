@@ -1247,12 +1247,13 @@ function advanceTimer() {
         }
       } else {
         // More sets — rest between sets
-        timerState.phase='rest'; timerState.remaining=restTime; timerState.set++;
+        timerState.phase='rest'; timerState.remaining=(ex.sideRest!=null?ex.sideRest:restTime); timerState.set++;
         const q=QUOTES[Math.floor(Math.random()*QUOTES.length)];
         $('timer-quote').textContent=q;
         $('skip-rest-btn').style.display='block';
         const fcm = getFormCue(ex.name);
-        speak('Rest. '+((fcm && timerState.set===2) ? 'Form check. '+fcm[1][0]+'. Don\'t '+fcm[2][0]+'.' : q));
+        if (ex.sideRest!=null) speak('Switch to the '+sideFor(ex,timerState.set)+' side.');
+        else speak('Rest. '+((fcm && timerState.set===2) ? 'Form check. '+fcm[1][0]+'. Don\'t '+fcm[2][0]+'.' : q));
       }
     } else if (timerState.phase==='rest') {
       timerState.phase='work';
@@ -1292,9 +1293,9 @@ function updateTimerDisplay() {
       circ.style.strokeDashoffset=circumference*(timerState.remaining/total);
     } else if (phase==='rest') {
       num.textContent=timerState.remaining; num.style.color='var(--accent2)';
-      circ.style.stroke='var(--accent2)'; ph.textContent='REST';
+      circ.style.stroke='var(--accent2)'; ph.textContent=(ex.sideRest!=null)?'SWITCH SIDES':'REST';
       si.textContent='Next: Set '+timerState.set+' of '+timerState.totalSets+(sideFor(ex,timerState.set)?' · '+sideFor(ex,timerState.set)+' side':'');
-      circ.style.strokeDashoffset=circumference*(timerState.remaining/restTime);
+      circ.style.strokeDashoffset=circumference*Math.min(1,timerState.remaining/(ex.sideRest!=null?Math.max(ex.sideRest,timerState.remaining):restTime));
     } else if (phase==='transition') {
       num.textContent=timerState.remaining; num.style.color='var(--warning)';
       circ.style.stroke='var(--warning)'; ph.textContent='NEXT UP';
@@ -1476,7 +1477,7 @@ const POOL_GROUPS = ['Push','Pull','Legs & Glutes','Core & Posture','Stretch & M
 
 // ===================== FULL BODY SESSION (replaces the 7-day split for home days) =====================
 // Progress is by sessions completed (state.sessionsCompleted), never by calendar date.
-const FB_VERSION = 8; // bump when the Full Body plan changes so a not-yet-done day rebuilds
+const FB_VERSION = 9; // bump when the Full Body plan changes so a not-yet-done day rebuilds
 const FB_LEVELS = [
   { name:'Level 1', rounds:2, work:25, reps:8,  push:6,  neg:3 },   // sessions 1-10
   { name:'Level 2', rounds:3, work:35, reps:10, push:8,  neg:4 },   // sessions 11-25
@@ -1571,9 +1572,32 @@ function buildFullBody(len, levelIdx) {
   ];
   if (good) {
     stretch.push(_fbT('Pigeon Pose', 60, 1, 'Each side — breathe and sink', 'Hips', 'stretch', {rest:8}));
+    stretch.push(_fbT('Dead Hang', 20, 2, 'Hang from the bar, shoulders relaxed — stop when your grip fades', 'Grip', 'stretch', {rest:8}));
   }
   add('Stretch', stretch);
 
+  // One side per set (left, then right) with 5 s to change position — never switch mid-hold
+  const SIDED = {
+    'Hip Flexor Stretch': {dur: good ? 35 : 25, t:'Kneeling — left side, then right. Tuck the pelvis, squeeze the back glute'},
+    'Open Book': {dur:20, t:'On your side, open the top arm like a book — left, then right'},
+    "World's Greatest Stretch": {dur:20, t:'Lunge, rotate and reach — left, then right'},
+    'Doorway Chest Stretch': {dur:20, t:'Forearm on the frame — left, then right, gentle'},
+    'Tennis Ball Foot Roll': {dur: good ? 30 : 20, t:'Roll the arch — left foot, then right foot'},
+    'Tennis Ball Shoulder Release': {dur: good ? 35 : 25, t:'Ball on the wall beside the shoulder blade — left, then right'},
+    'Hamstring Band Stretch': {dur: good ? 35 : 25, t:'Maroon band — left leg, then right leg'},
+    'Neck Stretch': {dur:15, t:'Ear toward shoulder, gently — left, then right'},
+    'Pigeon Pose': {dur:40, t:'Breathe and sink — left, then right'},
+    'Band External Rotations': {reps:8, window:25, t:'Maroon band, elbow at side — left arm, then right arm'},
+    'Step-Ups': {reps:Math.max(4, Math.round(L.reps/2)), window:Math.round(W*0.6), sets:rounds*2, t:'One leg per set — left, then right'},
+    'Suitcase Carry': {t:'One 5kg dumbbell — walk tall, left hand then right hand', keepDur:true, sets:2}
+  };
+  ex.forEach(e => {
+    const c = SIDED[e.name]; if (!c) return;
+    e.alternate = true; e.sideRest = 5; e.target = c.t;
+    e.sets = c.sets || 2;
+    if (c.dur) e.duration = c.dur;
+    if (c.reps) { e.reps = c.reps; e.window = c.window; }
+  });
   return {
     day: good ? 'LONG SESSION' : 'SHORT SESSION',
     focus: 'Session ' + getSessionNumber() + ' · ' + L.name + ' · ' + rounds + ' rounds · ' + W + 's work',
@@ -1670,16 +1694,16 @@ const FORM_CUES = {
   'Reverse Wrist Curls': ['Palms down, forearms supported. Lift the back of the hand slowly.', ['Forearm stays supported','Slow lowering'], ['swing the weight']],
   'Scapular Pulls': ['Hang with straight arms. Pull your shoulder blades down, without bending the elbows.', ['Arms stay straight','Shoulders move away from ears'], ['bend the elbows','swing']],
   'Scapular Push-Ups': ['Arms straight in a push-up position. Let the chest sink between the shoulder blades, then push the floor away. Elbows do not bend.', ['Arms stay straight','Spread the shoulder blades wide at the top'], ['bend the elbows','sag the lower back']],
-  'Tennis Ball Shoulder Release': ['Ball between the wall and the muscle beside your shoulder blade. Lean in gently, breathe, and switch sides halfway.', ['Gentle pressure, breathe out','Left side first, a little longer'], ['roll onto the bone or the spine','push into sharp pain']],
+  'Tennis Ball Shoulder Release': ['Ball between the wall and the muscle beside your shoulder blade. Lean in gently, breathe, and do one side per set: left, then right.', ['Gentle pressure, breathe out','Left side first, a little longer'], ['roll onto the bone or the spine','push into sharp pain']],
   'Prone Y-T-W Raises': ['Face down. Lift arms into a Y, then T, then W. Light and slow.', ['Squeeze shoulder blades','Neck stays long'], ['lift with the neck','use momentum']],
   'KB Swing': ['Two hands. Hinge at the hips, snap them forward. Arms are just ropes.', ['Flat back, hips drive','Squeeze glutes at the top'], ['squat the swing','lift with the arms']],
   'Goblet Squat': ['Hold the kettlebell at your chest. Sit between your heels, chest tall.', ['Chest tall, elbows inside knees','Heels stay down'], ['let the knees cave in','round the back']],
   'Incline Push-Ups': ['Hands on the step, body in one straight line. Lower slowly.', ['Glutes and core tight','Elbows about 45 degrees'], ['sag the hips','flare the elbows wide']],
   'Push-Ups': ['Body in one straight line. Lower with control, press away from the floor.', ['Glutes and core tight','Elbows about 45 degrees'], ['sag the hips','flare the elbows wide']],
   'One-Arm Dumbbell Row': ['Flat back. Pull the elbow toward your hip. One side per set: left, right, left, right.', ['Back flat, neck neutral','Pull elbow to hip'], ['twist the torso','shrug the shoulder']],
-  'Step-Ups': ['A step-up is simply stepping up onto a step. Put one whole foot flat on the step, push through that heel until you stand tall on top, then step back down. Switch legs halfway.', ['Drive through the heel','Stand tall at the top'], ['push off the back foot','let the knee cave in']],
+  'Step-Ups': ['A step-up is simply stepping up onto a step. Put one whole foot flat on the step, push through that heel until you stand tall on top, then step back down. One leg per set: left, then right.', ['Drive through the heel','Stand tall at the top'], ['push off the back foot','let the knee cave in']],
   'Negative Pull-Ups': ['Jump or step to the top. Lower yourself slowly over five seconds.', ['Shoulders down and back','Control the whole way down'], ['drop fast','shrug the shoulders']],
-  'Suitcase Carry': ['One dumbbell at your side. Walk tall, do not lean. Switch hands halfway.', ['Ribs stacked over hips','Walk slowly and tall'], ['lean toward the weight']],
+  'Suitcase Carry': ['One dumbbell at your side. Walk tall, do not lean. One hand per set: left, then right.', ['Ribs stacked over hips','Walk slowly and tall'], ['lean toward the weight']],
   'Farmer Carry': ['A dumbbell in each hand. Walk tall, shoulders back and down.', ['Shoulders back and down','Steady steps'], ['let the shoulders round forward']],
   'Pogo Hops': ['Stiff ankles. Quick small hops, quiet landings.', ['Stay tall','Push the floor away quickly'], ['bend the knees a lot','land heavy']],
   'Step Toe Taps': ['Quick alternate toe taps on the step. Stay light.', ['Stay tall','Quick light touches'], ['stamp','lean back']],
@@ -1698,14 +1722,14 @@ const FORM_CUES = {
   'Hip Flexor Stretch': ['Back knee down, tuck your pelvis, squeeze the back glute. Feel the front of the hip.', ['Tuck the pelvis','Ribs down'], ['arch the lower back']],
   'Hamstring Band Stretch': ['Lie down, band around the foot, leg straight up. Gentle pull.', ['Keep the other leg long','Relax the shoulders'], ['bounce','lock the knee hard']],
   'Doorway Chest Stretch': ['Forearm on the frame, step through gently. Stay relaxed.', ['Ribs down','Gentle stretch only'], ['push into pain','arch the back']],
-  'Neck Stretch': ['Ear toward shoulder, gently. Switch sides halfway.', ['Keep shoulders down','Breathe slowly'], ['pull hard on the head']],
+  'Neck Stretch': ['Ear toward shoulder, gently. One side per set: left, then right.', ['Keep shoulders down','Breathe slowly'], ['pull hard on the head']],
   'Pigeon Pose': ['Front shin across, back leg long. Fold gently forward and breathe.', ['Hips square','Breathe into the hip'], ['force the knee','push into pain']],
   'Dead Hang': ['Hang with relaxed, active shoulders. Breathe.', ['Shoulders slightly engaged','Grip firm'], ['shrug up to the ears','swing']]
 };
 function getFormCue(name) { return FORM_CUES[name] || null; }
 // Plain-English "what is this move?" for moves that are easy to misread
 const FORM_HOW = {
-  'Step-Ups': 'Stand facing the step. Put one whole foot flat on top, push through that heel until you are standing tall on the step, then step back down. Left foot for the first half, then right foot.',
+  'Step-Ups': 'Stand facing the step. Put one whole foot flat on top, push through that heel until you are standing tall on the step, then step back down. One leg per set: left, then right.',
   'Scapular Push-Ups': 'Hold a straight-arm plank. Keep the elbows locked. Let your chest sink down so the shoulder blades squeeze together, then push the floor away so they spread apart and your upper back rounds up a little. Only the shoulder blades move.',
   'Wall Angels': 'Stand with your back, head and hips on a wall. Bend the elbows to a goalpost shape against the wall and slowly slide the arms up and down, like a snow angel. Stop where it stays clean.',
   'Band External Rotations': 'Elbow tucked at your side, bent 90 degrees, band in both hands. Keep the elbow still and swing the forearm outward like opening a door, then return slowly.',
@@ -1714,17 +1738,17 @@ const FORM_HOW = {
   'One-Arm Dumbbell Row': 'Hand and same-side knee on a step, back flat. Pull the dumbbell up to your hip with the other hand. Each set is ONE side only: left, right, left, right.',
   'Chin Tucks': 'Sit or stand tall. Without tilting your head, slide it straight back as if making a double chin, then relax.',
   'Glute Bridge': 'Lie on your back, knees bent, feet flat. First tuck the pelvis (tailbone curls up slightly, lower back flat on the floor). Holding that tuck, squeeze your glutes to lift the hips until shoulders, hips and knees make one line. Pause 2 seconds, lower slowly. This is the main move against anterior pelvic tilt.',
-  'Open Book': 'Lie on your side, knees bent and stacked, arms straight out in front with palms together. Lift the top arm up and over, opening your chest toward the ceiling like opening a book, following your hand with your eyes. Knees stay stacked. Switch sides halfway.',
+  'Open Book': 'Lie on your side, knees bent and stacked, arms straight out in front with palms together. Lift the top arm up and over, opening your chest toward the ceiling like opening a book, following your hand with your eyes. Knees stay stacked. One side per set: left, then right.',
   'Thoracic Extension (Yoga Mat)': 'Roll a yoga mat tightly. Lie on your back with the roll across your upper back under the shoulder blades, hands behind the head to support the neck. Gently let your upper back arch back over the roll, then lift and shift the roll an inch up or down.',
   'Pogo Hops': 'Tiny quick hops, almost straight legs, bouncing off the balls of your feet. Same calf work as skipping with no rope.',
   'High Knee Taps': 'Hold one palm flat at hip height. Lift the knee up to tap it, lower, then switch. Stay tall.',
   'Step Toe Taps': 'Stand facing the step. Quickly tap the toes of one foot, then the other, on top of it, like running on the spot.',
   'Lateral Line Hops': 'Imagine a line on the floor. Hop sideways over it and back with light, soft landings.',
-  'Suitcase Carry': 'Hold one 5kg dumbbell at your side like a suitcase and walk slowly, staying tall so you do not lean. Switch hands halfway.',
+  'Suitcase Carry': 'Hold one 5kg dumbbell at your side like a suitcase and walk slowly, staying tall so you do not lean. One hand per set: left, then right.',
   'Bird Dog': 'On hands and knees, reach one arm and the opposite leg out straight, hold briefly, switch. Keep your back flat like a tabletop.',
   'Dead Bug': 'Lie on your back, arms up and knees bent over hips. Slowly lower one arm and the opposite leg toward the floor, keeping your lower back pressed down.',
   'KB Swing': 'Two hands on the kettlebell. Push your hips back (hinge), let the bell swing between your legs, then snap your hips forward to float it up to chest height.',
-  "World's Greatest Stretch": 'Step into a deep lunge, hands on the floor, then rotate the chest and lift the inside arm to the ceiling. Switch sides halfway.'
+  "World's Greatest Stretch": 'Step into a deep lunge, hands on the floor, then rotate the chest and lift the inside arm to the ceiling. One side per set: left, then right.'
 };
 const FORM_DIAGRAMS = new Set(['band-external-rotations', 'band-pull-aparts', 'band-pull-downs', 'bird-dog', 'cat-cow', 'chin-tucks', 'dead-bug', 'doorway-chest-stretch', 'glute-bridge', 'goblet-squat', 'hamstring-band-stretch', 'high-knee-taps', 'hip-circles', 'hip-flexor-stretch', 'incline-push-ups', 'kb-swing', 'lateral-line-hops', 'neck-stretch', 'one-arm-dumbbell-row', 'open-book', 'pigeon-pose', 'plank', 'pogo-hops', 'prone-y-t-w-raises', 'push-ups', 'reverse-wrist-curls', 'scapular-push-ups', 'side-plank', 'skipping', 'step-toe-taps', 'step-ups', 'suitcase-carry', 'tennis-ball-foot-roll', 'tennis-ball-shoulder-release', 'tennis-ball-upper-back', 'thoracic-extension-yoga-mat', 'wall-angels', 'world-s-greatest-stretch', 'wrist-circles', 'wrist-curls']);
 function formSlug(name) { return name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,''); }
@@ -1859,7 +1883,7 @@ function renderWorkout() {
       const restTime = getRestTime(ex);
       totalSecs += (ex.prep || 10);
       totalSecs += workPerSet * ex.sets;
-      totalSecs += restTime * (ex.sets - 1);
+      totalSecs += (ex.sideRest!=null ? ex.sideRest : restTime) * (ex.sets - 1);
       if (i < exercises.length - 1) totalSecs += restTime;
     });
     const estMins = Math.round(totalSecs / 60);
